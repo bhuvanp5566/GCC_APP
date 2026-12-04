@@ -1,4 +1,4 @@
-// Security test: tries to break into admin-only data as a trainer and as a trainee, the way an attacker would:
+// Security test: tries to break into data a trainer, a trainee or a GCC client must not reach, the way an attacker would:
 // by calling the database API directly with their own login (the app's API key is public in every browser).
 // Every attack must fail (error or 0 rows). Run with: npm run test:security
 import { as, ok } from "./harness.mjs";
@@ -79,6 +79,42 @@ await expectBlocked(TRAINEE, "read classmates' attendance", "select * from atten
 await expectBlocked(TRAINEE, "read classmates' enrollments", "select * from enrollments where trainee_id <> 'TN0001'");
 await expectBlocked(TRAINEE, "see other batches' sessions", "select * from sessions where batch_id <> 'B01'");
 await expectBlocked(TRAINEE, "post feedback as someone else", "insert into feedback (feedback_id, batch_id, trainee_id, trainer_id, trainer_rating) values ('FBX','B01','TN0002','TR001',1) returning *");
+
+const CLIENT = "client.cl02@example.com"; // Contoso (CL02): batches B02, B06. Northwind (CL01) owns B01.
+console.log(`\n=== Attacks as GCC client ${CLIENT} ===`);
+// Becoming admin or another company
+await expectBlocked(CLIENT, "promote own profile to admin", "update profiles set role = 'admin' where user_id = auth.uid() returning *");
+await expectBlocked(CLIENT, "switch own profile to another company", "update profiles set client_id = 'CL01' where user_id = auth.uid() returning *");
+await expectCount(CLIENT, "sees only own profile", "select * from profiles", 1);
+await expectCount(CLIENT, "sees only own company", "select * from clients", 1);
+// Other companies' data
+await expectBlocked(CLIENT, "see another company's batches", "select * from batches where client_id <> 'CL02'");
+await expectBlocked(CLIENT, "see another company's sessions", "select * from sessions where batch_id = 'B01'");
+await expectBlocked(CLIENT, "see another company's employees", "select * from trainees where client_id <> 'CL02'");
+await expectBlocked(CLIENT, "see another company's enrollments", "select * from enrollments where batch_id = 'B01'");
+await expectBlocked(CLIENT, "see another company's attendance", "select a.* from attendance a join trainees t using (trainee_id) where t.client_id <> 'CL02'");
+await expectBlocked(CLIENT, "read feedback", "select * from feedback");
+// Trainer private data and admin tools
+await expectBlocked(CLIENT, "read trainer pay rates", "select hourly_rate_inr from trainers");
+await expectBlocked(CLIENT, "read trainer leave", "select * from trainer_leaves");
+await expectBlocked(CLIENT, "read trainer availability", "select * from trainer_availability");
+await expectBlocked(CLIENT, "read the problem list", "select * from session_conflicts");
+await expectBlocked(CLIENT, "run schedule checks", "select * from check_session('S0021','B02','2027-01-04','09:30','12:30','TR003','V03')");
+await expectBlocked(CLIENT, "get trainer suggestions", "select * from trainer_candidates('S0021')");
+// Read-only: no writes, even to their own company's data
+await expectBlocked(CLIENT, "edit own company's batch", "update batches set planned_trainees = 1 where client_id = 'CL02' returning *");
+await expectBlocked(CLIENT, "reschedule own company's session", "update sessions set date = '2027-03-01' where batch_id = 'B02' returning *");
+await expectBlocked(CLIENT, "change own company's attendance", "update attendance set status = 'Present' returning *");
+await expectBlocked(CLIENT, "add attendance for own employee", "insert into attendance (session_id, trainee_id, status) values ('S0021', (select trainee_id from enrollments where batch_id = 'B02' limit 1), 'Present') returning *");
+await expectBlocked(CLIENT, "edit own employees", "update trainees set designation = 'CEO' where client_id = 'CL02' returning *");
+await expectBlocked(CLIENT, "add an employee", "insert into trainees (trainee_id, name, email, client_id) values ('TNX','x','x@x','CL02') returning *");
+await expectBlocked(CLIENT, "enroll someone in a batch", "insert into enrollments (enrollment_id, trainee_id, batch_id) values ('ENX', (select trainee_id from trainees where client_id = 'CL02' limit 1), 'B06') returning *");
+await expectBlocked(CLIENT, "edit own company record", "update clients set name = 'x' returning *");
+await expectBlocked(CLIENT, "post feedback", "insert into feedback (feedback_id, batch_id, trainee_id, trainer_id, trainer_rating) values ('FBC','B02',(select trainee_id from trainees where client_id = 'CL02' limit 1),'TR003',1) returning *");
+// What a client is meant to see
+await expectCount(CLIENT, "sees own 2 batches", "select * from batches", 2);
+await expectCount(CLIENT, "sees own 52 employees (24 in B02 + 28 in B06)", "select * from trainees", 52);
+await expectCount(CLIENT, "sees active trainer directory (name and rating only)", "select * from trainer_directory", 13);
 
 console.log("\n=== Allowed actions still work ===");
 await expectCount(TRAINER_B01, "can mark attendance for own trainee", "insert into attendance (session_id, trainee_id, status) values ('S0016','TN0001','Present') on conflict (session_id, trainee_id) do update set status = excluded.status returning *", 1);
