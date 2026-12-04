@@ -3,6 +3,9 @@ const LABEL: Record<string, string> = {
   R5: "Skill gap", R6: "Availability", R7: "Capacity", R8: "Inactive trainer",
 };
 
-export function IssuePill({ rule, severity }: { rule: string; severity: string }) {
-  return <span className={severity === "block" ? "pill-block" : "pill-warn"}>{LABEL[rule] ?? rule}</span>;
+/** Rule badge: red = blocked, amber = warning, grey = warning an admin accepted with a reason. */
+export function IssuePill({ rule, severity, accepted }: { rule: string; severity: string; accepted?: boolean }) {
+  const label = LABEL[rule] ?? rule;
+  if (accepted) return <span className="pill-gray" title="Accepted with a reason">✓ {label} (accepted)</span>;
+  return <span className={severity === "block" ? "pill-block" : "pill-warn"}>{label}</span>;
 }

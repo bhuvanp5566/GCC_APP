@@ -12,7 +12,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   if (!b) notFound();
   const [{ data: sessions }, { data: conflicts }, { data: enrolled }, { data: att }] = await Promise.all([
     supabase.from("sessions").select("*, trainers(name), venues(name)").eq("batch_id", id).order("date"),
-    supabase.from("session_conflicts").select("session_id, rule, severity").eq("batch_id", id),
+    supabase.from("session_conflicts").select("session_id, rule, severity, accepted").eq("batch_id", id),
     supabase.from("enrollments").select("trainees(trainee_id, name, designation)").eq("batch_id", id),
     supabase.from("attendance").select("trainee_id, status, sessions!inner(batch_id)").eq("sessions.batch_id", id),
   ]);
@@ -41,7 +41,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                 <td className="td">{pick(s, "trainers", "name")}</td>
                 <td className="td">{pick(s, "venues", "name")}</td>
                 <td className="td">{s.status}</td>
-                <td className="td"><div className="flex gap-1">{(conflicts ?? []).filter((c) => c.session_id === s.session_id).map((c, i) => <IssuePill key={i} rule={c.rule} severity={c.severity} />)}</div></td>
+                <td className="td"><div className="flex gap-1">{(conflicts ?? []).filter((c) => c.session_id === s.session_id).map((c, i) => <IssuePill key={i} rule={c.rule} severity={c.severity} accepted={c.accepted} />)}</div></td>
               </tr>
             ))}
           </tbody>

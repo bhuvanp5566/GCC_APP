@@ -19,7 +19,9 @@ export default async function Dashboard() {
       .gte("date", t).neq("status", "Cancelled").order("date").order("slot").limit(8),
   ]);
 
-  const conflictRows = conflicts.data ?? [];
+  const allConflicts = conflicts.data ?? [];
+  const conflictRows = allConflicts.filter((c) => !c.accepted);
+  const acceptedRows = allConflicts.filter((c) => c.accepted);
   const conflictSessions = new Set(conflictRows.map((c) => c.session_id));
   const running = (batches.data ?? []).filter((b) => b.status === "In Progress").length;
   const planned = (batches.data ?? []).filter((b) => b.status === "Planned").length;
@@ -54,6 +56,21 @@ export default async function Dashboard() {
               </li>
             ))}
           </ul>
+        )}
+        {acceptedRows.length > 0 && (
+          <details className="mt-3 border-t border-gray-100 pt-3">
+            <summary className="muted cursor-pointer">Accepted warnings ({acceptedRows.length}): overridden by an admin with a reason</summary>
+            <ul className="mt-2 divide-y divide-gray-100">
+              {acceptedRows.map((c, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-3 py-2 text-sm text-gray-600">
+                  <IssuePill rule={c.rule} severity={c.severity} accepted />
+                  <span className="text-gray-500">{fmt(c.date)} {c.slot} · {c.batch_id}</span>
+                  <span className="flex-1">{c.message}. Reason: {c.override_reason}</span>
+                  <Link className="btn text-xs" href={`/admin/sessions/${c.session_id}`}>View</Link>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </section>
 

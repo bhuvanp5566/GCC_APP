@@ -64,6 +64,8 @@ When a session is created or edited, the app checks:
 | R7 | Batch size ≤ venue capacity | ⚠️ Warn |
 | R8 | Trainer is Active | ❌ Block |
 
+**Accepted warnings.** When an admin saves over a warning (R5–R7) or a holiday (R4) with a written reason, the rules they accepted are stored on the session (`override_rules`, `override_reason`). Those items show greyed as *accepted* with the reason and drop out of the dashboard's problem count. Blocking rules (R1–R3, R8) can never be accepted. A warning that appears later (e.g. availability changes) is not covered by an old reason and shows again.
+
 Later: max hours per trainer per day/week, travel buffer between cities, trainer pending leave as a warning.
 
 ## Test scenarios planted in the dummy data

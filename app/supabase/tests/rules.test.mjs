@@ -82,3 +82,12 @@ const tnPeers = await as(tn[0].email, "select count(*)::int n from trainees");
 ok(tnPeers[0].n === 1, "trainee sees only their own trainee record");
 const anon = await as(null, "select count(*)::int n from batches").catch(() => [{ n: 0 }]);
 ok(anon[0].n === 0, "no login -> no data");
+
+// 5. Accepted warnings: an overridden warning is reported accepted; blocking rules never are
+await db.exec(`update sessions set override_reason = 'Client approved', override_rules = '{R5}' where session_id = 'S0064';
+               update sessions set override_reason = 'Trying to hide a clash', override_rules = '{R1}' where session_id = 'S0055';`);
+const acc = await as("admin@example.com", "select session_id, rule, accepted, override_reason from session_conflicts where session_id in ('S0064','S0055') order by 1, 2");
+ok(acc.find((r) => r.session_id === "S0064" && r.rule === "R5")?.accepted === true, "overridden skill gap (S0064 R5) is accepted");
+ok(acc.find((r) => r.session_id === "S0055" && r.rule === "R1")?.accepted === false, "trainer clash (S0055 R1) cannot be accepted");
+const open = await as("admin@example.com", "select count(distinct session_id)::int n from session_conflicts where not accepted");
+ok(open[0].n === 5, `5 sessions still have open problems after accepting S0064 (${open[0].n})`);

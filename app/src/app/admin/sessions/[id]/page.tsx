@@ -15,11 +15,14 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   if (!s) notFound();
 
   const [{ data: issues }, { data: trainers }, { data: venues }, { data: candidates }] = await Promise.all([
-    supabase.from("session_conflicts").select("rule, severity, message").eq("session_id", id),
+    supabase.from("session_conflicts").select("rule, severity, message, accepted").eq("session_id", id),
     supabase.from("trainers").select("trainer_id, name, status").order("name"),
     supabase.from("venues").select("venue_id, name, capacity").order("venue_id"),
     supabase.rpc("trainer_candidates", { p_session_id: id }),
   ]);
+
+  const open = (issues ?? []).filter((i) => !i.accepted);
+  const accepted = (issues ?? []).filter((i) => i.accepted);
 
   return (
     <div className="space-y-5">
@@ -34,12 +37,21 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         {s.notes && <p className="mt-1 text-xs text-gray-500">Note: {s.notes}</p>}
       </div>
 
-      {(issues ?? []).length > 0 && (
+      {open.length > 0 && (
         <div className="card border-red-200 bg-red-50/40">
           <h2 className="mb-2 font-semibold text-red-800">Current problems</h2>
           <ul className="space-y-1 text-sm">
-            {(issues ?? []).map((i, k) => <li key={k} className="flex gap-2"><IssuePill rule={i.rule} severity={i.severity} />{i.message}</li>)}
+            {open.map((i, k) => <li key={k} className="flex gap-2"><IssuePill rule={i.rule} severity={i.severity} />{i.message}</li>)}
           </ul>
+        </div>
+      )}
+      {accepted.length > 0 && (
+        <div className="card bg-gray-50">
+          <h2 className="mb-2 font-semibold text-gray-700">Accepted warnings</h2>
+          <ul className="space-y-1 text-sm text-gray-600">
+            {accepted.map((i, k) => <li key={k} className="flex gap-2"><IssuePill rule={i.rule} severity={i.severity} accepted />{i.message}</li>)}
+          </ul>
+          <p className="mt-2 text-sm text-gray-600">Reason: {s.override_reason}</p>
         </div>
       )}
 

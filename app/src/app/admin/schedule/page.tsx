@@ -18,15 +18,16 @@ export default async function Scheduler({ searchParams }: { searchParams: Search
     supabase.from("sessions")
       .select("session_id, batch_id, date, slot, trainer_id, venue_id, status, trainers(name), venues(name), batches(courses(name))")
       .gte("date", week).lte("date", end).neq("status", "Cancelled").order("slot"),
-    supabase.from("session_conflicts").select("session_id, severity, message").gte("date", week).lte("date", end),
+    supabase.from("session_conflicts").select("session_id, severity, message, accepted").gte("date", week).lte("date", end),
     supabase.from("sessions").select("date").gt("date", end).order("date").limit(1),
   ]);
 
   const severity = new Map<string, string>();
   const reasons = new Map<string, string[]>();
   for (const c of conflicts ?? []) {
+    reasons.set(c.session_id, [...(reasons.get(c.session_id) ?? []), c.accepted ? `Accepted: ${c.message}` : c.message]);
+    if (c.accepted) continue; // overridden with a reason: not highlighted
     if (severity.get(c.session_id) !== "block") severity.set(c.session_id, c.severity);
-    reasons.set(c.session_id, [...(reasons.get(c.session_id) ?? []), c.message]);
   }
 
   const list = sessions ?? [];

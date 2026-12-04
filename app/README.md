@@ -19,6 +19,11 @@ npm run dev                 # http://localhost:3000
 
 Demo logins are listed on the login page. Their shared password is in `scripts/xlsx_to_seed.py` (`DEMO_PASSWORD`, local only).
 
+## Hosted Supabase
+
+- **New project:** `npm run seed -- --hosted` writes `supabase/hosted_setup.sql` (all migrations + data). Paste it into SQL Editor once.
+- **Existing project:** when a new file appears in `supabase/migrations/`, paste just that file into SQL Editor and run it.
+
 ## Useful commands
 
 | Command | What it does |
@@ -43,3 +48,4 @@ Demo logins are listed on the login page. Their shared password is in `scripts/x
 
 Saving a session runs every rule. **Blocked** rules (trainer/room double-booking, approved leave, inactive trainer) stop the save.
 Holidays/weekends and **warnings** (skill gap, outside availability, room capacity) can be overridden with a written reason, which is stored on the session.
+Accepted warnings are shown greyed with the reason and no longer count as problems.

@@ -45,6 +45,7 @@ export async function saveSession(sessionId: string, _prev: SaveResult, form: Fo
   const { error } = await supabase.from("sessions").update({
     ...values,
     override_reason: warns.length ? reason : null,
+    override_rules: [...new Set(warns.map((w) => w.rule))],
     updated_at: new Date().toISOString(),
   }).eq("session_id", sessionId);
   if (error) return { ok: false, message: error.message, issues };
