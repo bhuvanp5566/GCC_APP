@@ -71,3 +71,19 @@ const me = await as("uday.patil1@example.com", "select trainee_id from attendanc
 ok(me.length === 1 && me[0].trainee_id === "TN0001", `trainee sees only own totals (${me.map((r) => r.trainee_id)})`);
 const tr = await as("rahul.deshpande@example.com", "select count(*)::int n from attendance_summary where batch_id = 'B01'");
 ok(tr[0].n === 0, "a trainer who doesn't teach B01 gets no B01 totals");
+
+// 8. Payout totals come from the database and match a plain sum of completed sessions
+const rawPay = (await db.query(`select to_char(s.date,'YYYY-MM') m, s.trainer_id, count(*)::int n,
+    sum(extract(epoch from (s.end_time - s.start_time))/3600 * t.hourly_rate_inr)::numeric(12,2)::float amt
+  from sessions s join trainers t using (trainer_id) where s.status = 'Completed' group by 1, 2 order by 1, 2`)).rows;
+const viewPay = await as("admin@example.com", "select month m, trainer_id, sessions n, amount::float amt from payout_summary order by 1, 2");
+ok(rawPay.length > 0 && JSON.stringify(rawPay) === JSON.stringify(viewPay), `admin payout_summary matches raw sums (${viewPay.length} trainer-months)`);
+const nov = viewPay.find((r) => r.m === "2026-11" && r.trainer_id === "TR001");
+ok(nov && nov.n === 11 && nov.amt === 82500, `Arjun, Nov 2026: 11 sessions = ₹82,500 (${nov?.n} / ${nov?.amt})`);
+const trPay = await as("arjun.rao@example.com", "select distinct trainer_id from payout_summary");
+ok(trPay.length === 1 && trPay[0].trainer_id === "TR001", `a trainer sees only their own payouts (${trPay.map((r) => r.trainer_id)})`);
+const otherTr = await as("rahul.deshpande@example.com", "select count(*)::int n from payout_summary where trainer_id = 'TR001'");
+ok(otherTr[0].n === 0, "another trainer can't see Arjun's payouts");
+const clPay = await as("client.cl01@example.com", "select count(*)::int n from payout_summary");
+const tnPay = await as("uday.patil1@example.com", "select count(*)::int n from payout_summary");
+ok(clPay[0].n === 0 && tnPay[0].n === 0, "clients and trainees see no payouts");

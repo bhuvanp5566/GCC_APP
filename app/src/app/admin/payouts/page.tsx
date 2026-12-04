@@ -1,24 +1,24 @@
 import { requireProfile, STAFF } from "@/lib/auth";
-import { pick } from "@/lib/pick";
 
 /** Trainer payout report: completed hours × hourly rate, per month. */
 export default async function Payouts({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const { supabase } = await requireProfile(STAFF);
   const sp = await searchParams;
-  const { data: sessions } = await supabase.from("sessions")
-    .select("date, start_time, end_time, trainer_id, trainers(name, hourly_rate_inr, employment_type)").eq("status", "Completed");
-  const months = [...new Set((sessions ?? []).map((s) => s.date.slice(0, 7)))].sort().reverse();
+  // Totals are computed in the database (view payout_summary): one row per trainer per month.
+  const { data: monthRows, error: monthErr } = await supabase.from("payout_summary").select("month");
+  if (monthErr) throw new Error(`Couldn't load payouts: ${monthErr.message}`);
+  const months = [...new Set((monthRows ?? []).map((r) => r.month as string))].sort().reverse();
   const month = sp.month && months.includes(sp.month) ? sp.month : months[0];
-  const hours = (a: string, b: string) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5)) - Number(a.slice(0, 2)) * 60 - Number(a.slice(3, 5))) / 60;
-  const rows = new Map<string, { name: string; type: string; rate: number; sessions: number; hours: number }>();
-  for (const s of (sessions ?? []).filter((x) => x.date.startsWith(month ?? ""))) {
-    const r = rows.get(s.trainer_id) ?? { name: pick(s, "trainers", "name"), type: pick(s, "trainers", "employment_type"),
-      rate: Number(pick(s, "trainers", "hourly_rate_inr")), sessions: 0, hours: 0 };
-    r.sessions++; r.hours += hours(s.start_time, s.end_time);
-    rows.set(s.trainer_id, r);
-  }
+  const { data: summary, error } = month
+    ? await supabase.from("payout_summary").select("*").eq("month", month).order("name")
+    : { data: [], error: null };
+  if (error) throw new Error(`Couldn't load payouts: ${error.message}`);
+  const rows = new Map((summary ?? []).map((r) => [r.trainer_id as string, {
+    name: r.name as string, type: r.employment_type as string, rate: Number(r.rate),
+    sessions: Number(r.sessions), hours: Number(r.hours), amount: Number(r.amount),
+  }]));
   const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-  const total = [...rows.values()].reduce((a, r) => a + r.hours * r.rate, 0);
+  const total = [...rows.values()].reduce((a, r) => a + r.amount, 0);
 
   return (
     <div className="space-y-4">
@@ -33,7 +33,7 @@ export default async function Payouts({ searchParams }: { searchParams: Promise<
             <tbody>
               {[...rows.entries()].map(([id, r]) => (
                 <tr key={id}><td className="td">{r.name}</td><td className="td">{r.type}</td><td className="td">{r.sessions}</td>
-                  <td className="td">{r.hours}</td><td className="td">{inr(r.rate)}</td><td className="td font-medium">{inr(r.hours * r.rate)}</td></tr>
+                  <td className="td">{r.hours}</td><td className="td">{inr(r.rate)}</td><td className="td font-medium">{inr(r.amount)}</td></tr>
               ))}
               <tr><td className="td font-semibold" colSpan={5}>Total for {month}</td><td className="td font-semibold">{inr(total)}</td></tr>
             </tbody>
