@@ -100,5 +100,12 @@ create policy trainee_own on feedback for all to authenticated
   using (trainee_id = my_trainee_id()) with check (trainee_id = my_trainee_id());
 create policy trainer_read on feedback for select to authenticated using (trainer_id = my_trainer_id());
 
+-- Explicit API grants (new Supabase projects may not auto-expose tables). RLS above still decides which rows.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+revoke all on function _session_rules(text, text, date, time, time, text, text) from public, anon, authenticated;
+
 -- Nobody anonymous gets anything
 revoke all on all tables in schema public from anon;
+revoke execute on all functions in schema public from anon;

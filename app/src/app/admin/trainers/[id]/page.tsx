@@ -30,7 +30,7 @@ export default async function TrainerPage({ params }: { params: Promise<{ id: st
   if (!t) notFound();
   const { data: sessions } = await supabase.from("sessions")
     .select("session_id, date, slot, batch_id, venues(name)").eq("trainer_id", id).gte("date", today())
-    .neq("status", "Cancelled").order("date").limit(15);
+    .neq("status", "Cancelled").order("date").order("slot").limit(15);
   const avail = new Map<string, boolean>(t.trainer_availability.map((a: { day_of_week: number; slot: string; available: boolean }) => [`${a.day_of_week}${a.slot}`, a.available]));
 
   return (
