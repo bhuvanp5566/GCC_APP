@@ -52,3 +52,22 @@ ok(acc.find((r) => r.session_id === "S0064" && r.rule === "R5")?.accepted === tr
 ok(acc.find((r) => r.session_id === "S0055" && r.rule === "R1")?.accepted === false, "trainer clash (S0055 R1) cannot be accepted");
 const open = await as("admin@example.com", "select count(distinct session_id)::int n from session_conflicts where not accepted");
 ok(open[0].n === 5, `5 sessions still have open problems after accepting S0064 (${open[0].n})`);
+
+// 6. Saving attendance marks a held session Completed (but never a future one)
+await db.exec(`update sessions set date = (now() at time zone 'Asia/Kolkata')::date, status = 'Scheduled' where session_id = 'S0016';
+               update sessions set date = (now() at time zone 'Asia/Kolkata')::date + 30, status = 'Scheduled' where session_id = 'S0017';`);
+await as("arjun.rao@example.com", "insert into attendance (session_id, trainee_id, status) values ('S0016','TN0001','Present'), ('S0017','TN0001','Present')");
+const st = (await db.query("select session_id, status from sessions where session_id in ('S0016','S0017') order by 1")).rows;
+ok(st[0].status === "Completed", `attendance today marks S0016 Completed (${st[0].status})`);
+ok(st[1].status === "Scheduled", `attendance on a future session leaves S0017 Scheduled (${st[1].status})`);
+
+// 7. Attendance totals come from the database, per viewer's permissions
+const raw = (await db.query("select count(*)::int n, count(*) filter (where a.status <> 'Absent')::int p from attendance a join sessions s using (session_id) where s.batch_id = 'B01'")).rows[0];
+const nw = await as("client.cl01@example.com", "select sum(total)::int n, sum(attended)::int p, count(*)::int trainees from attendance_summary where batch_id = 'B01'");
+ok(nw[0].n === raw.n && nw[0].p === raw.p && nw[0].trainees === 20, `Northwind B01 totals match raw marks (${nw[0].p}/${nw[0].n} over ${nw[0].trainees} trainees vs ${raw.p}/${raw.n})`);
+const cs = await as("client.cl02@example.com", "select count(*)::int n from attendance_summary where batch_id = 'B01'");
+ok(cs[0].n === 0, "Contoso gets no totals for Northwind's B01");
+const me = await as("uday.patil1@example.com", "select trainee_id from attendance_summary");
+ok(me.length === 1 && me[0].trainee_id === "TN0001", `trainee sees only own totals (${me.map((r) => r.trainee_id)})`);
+const tr = await as("rahul.deshpande@example.com", "select count(*)::int n from attendance_summary where batch_id = 'B01'");
+ok(tr[0].n === 0, "a trainer who doesn't teach B01 gets no B01 totals");

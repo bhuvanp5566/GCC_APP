@@ -4,24 +4,19 @@ import { requireProfile, STAFF } from "@/lib/auth";
 import { fmt } from "@/lib/dates";
 import { pick } from "@/lib/pick";
 import { IssuePill } from "@/components/Issue";
+import { batchAttendance, pct } from "@/lib/clientStats";
 
 export default async function BatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireProfile(STAFF);
   const { data: b } = await supabase.from("batches").select("*, clients(name), courses(name, duration_hours), trainers(name), venues(name)").eq("batch_id", id).single();
   if (!b) notFound();
-  const [{ data: sessions }, { data: conflicts }, { data: enrolled }, { data: att }] = await Promise.all([
+  const [{ data: sessions }, { data: conflicts }, { data: enrolled }, { perTrainee }] = await Promise.all([
     supabase.from("sessions").select("*, trainers(name), venues(name)").eq("batch_id", id).order("date"),
     supabase.from("session_conflicts").select("session_id, rule, severity, accepted").eq("batch_id", id),
     supabase.from("enrollments").select("trainees(trainee_id, name, designation)").eq("batch_id", id),
-    supabase.from("attendance").select("trainee_id, status, sessions!inner(batch_id)").eq("sessions.batch_id", id),
+    batchAttendance(supabase, [id]),
   ]);
-  const byTrainee = new Map<string, { p: number; n: number }>();
-  for (const a of att ?? []) {
-    const r = byTrainee.get(a.trainee_id) ?? { p: 0, n: 0 };
-    r.n++; if (a.status !== "Absent") r.p++;
-    byTrainee.set(a.trainee_id, r);
-  }
 
   return (
     <div className="space-y-5">
@@ -52,9 +47,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         <div className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {(enrolled ?? []).map((e, i) => {
             const tid = pick(e, "trainees", "trainee_id");
-            const r = byTrainee.get(tid);
             return <div key={i} className="flex justify-between border-b border-gray-50 py-1"><span>{pick(e, "trainees", "name")}</span>
-              <span className="text-gray-500">{r ? `${Math.round((r.p / r.n) * 100)}%` : "–"}</span></div>;
+              <span className="text-gray-500">{pct(perTrainee.get(tid))}</span></div>;
           })}
         </div>
       </section>

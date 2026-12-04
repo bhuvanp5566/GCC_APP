@@ -22,7 +22,7 @@ Demo logins are listed on the login page. Their shared password is in `scripts/x
 ## Hosted Supabase
 
 - **New project:** `npm run seed -- --hosted` writes `supabase/hosted_setup.sql` (all migrations + data). Paste it into SQL Editor once.
-- **Existing project:** when a new file appears in `supabase/migrations/`, paste just that file into SQL Editor and run it.
+- **Existing project:** when a new file appears in `supabase/migrations/`, paste just that file into SQL Editor and run it. Do this **before** deploying app code that depends on it, otherwise pages that use the new tables or views fail until the migration runs.
 
 ## Useful commands
 

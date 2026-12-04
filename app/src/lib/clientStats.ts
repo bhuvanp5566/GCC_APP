@@ -1,22 +1,27 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Attendance summary for the batches a client can see (RLS limits it to their own). */
+type Tally = { present: number; total: number };
+
+/**
+ * Attendance totals for the given batches, computed in the database (view `attendance_summary`):
+ * one row per trainee per batch, so large batches never hit the API's 1,000-row limit.
+ * Row-level security still applies, so each viewer only gets totals they are allowed to see.
+ */
 export async function batchAttendance(supabase: SupabaseClient, batchIds: string[]) {
-  const { data } = await supabase.from("attendance")
-    .select("trainee_id, status, sessions!inner(batch_id)").in("sessions.batch_id", batchIds);
-  const perBatch = new Map<string, { present: number; total: number }>();
-  const perTrainee = new Map<string, { present: number; total: number }>();
-  for (const a of data ?? []) {
-    const s = a.sessions as unknown as { batch_id: string } | { batch_id: string }[];
-    const batchId = Array.isArray(s) ? s[0]?.batch_id : s?.batch_id;
-    for (const [map, key] of [[perBatch, batchId], [perTrainee, a.trainee_id]] as const) {
+  const { data, error } = await supabase.from("attendance_summary")
+    .select("batch_id, trainee_id, attended, total").in("batch_id", batchIds);
+  if (error) throw new Error(`Couldn't load attendance totals: ${error.message}`);
+  const perBatch = new Map<string, Tally>();
+  const perTrainee = new Map<string, Tally>();
+  for (const row of data ?? []) {
+    for (const [map, key] of [[perBatch, row.batch_id], [perTrainee, row.trainee_id]] as const) {
       const r = map.get(key) ?? { present: 0, total: 0 };
-      r.total++;
-      if (a.status !== "Absent") r.present++;
+      r.present += row.attended;
+      r.total += row.total;
       map.set(key, r);
     }
   }
   return { perBatch, perTrainee };
 }
 
-export const pct = (r?: { present: number; total: number }) => (r && r.total ? `${Math.round((r.present / r.total) * 100)}%` : "–");
+export const pct = (r?: Tally) => (r && r.total ? `${Math.round((r.present / r.total) * 100)}%` : "–");
