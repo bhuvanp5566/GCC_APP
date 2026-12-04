@@ -29,6 +29,7 @@ Demo logins are listed on the login page. Their shared password is in `scripts/x
 | Command | What it does |
 |---|---|
 | `npm run test:db` | Runs migrations + seed in an in-memory Postgres and checks every scheduling rule and security policy. **No Docker needed.** |
+| `npm run test:security` | Attack suite: tries 70+ ways for a trainer or trainee to read or change admin data directly through the database API. Every attack must be refused. **No Docker needed.** |
 | `npm run seed` | Regenerates `supabase/seed.sql` from the Excel workbook |
 | `npm run build` | Production build (type check + lint) |
 

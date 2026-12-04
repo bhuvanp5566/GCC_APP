@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:db": "node supabase/tests/rules.test.mjs",
-    "seed": "python scripts/xlsx_to_seed.py"
+    "seed": "python scripts/xlsx_to_seed.py",
+    "test:security": "node supabase/tests/security.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
