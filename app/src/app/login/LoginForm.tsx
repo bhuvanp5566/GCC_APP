@@ -8,6 +8,8 @@ const DEMO = [
   ["Trainer (Rahul)", "rahul.deshpande@example.com"],
   ["Trainer (Arjun)", "arjun.rao@example.com"],
   ["GCC client (Contoso)", "client.cl02@example.com"],
+  ["GCC client (Northwind)", "client.cl01@example.com"],
+  ["Trainee (Uday)", "uday.patil1@example.com"],
 ];
 
 export function LoginForm({ showDemo }: { showDemo: boolean }) {
